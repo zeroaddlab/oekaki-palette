@@ -4,7 +4,7 @@
    ※ 同じ Organization（同じオリジン）の別アプリとキャッシュ置き場を共有しているため、
      このアプリが読み書き・削除するのは「oekaki-」で始まるキャッシュだけにする。 */
 const PREFIX = 'oekaki-';
-const CACHE = PREFIX + 'v9';
+const CACHE = PREFIX + 'v11';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {

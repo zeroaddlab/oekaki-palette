@@ -67,6 +67,14 @@
 
   #stage { position: relative; touch-action: none; background: #fff; min-height: 0; min-width: 0; overflow: hidden; }
   #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* ぬりえモード：描いた絵を背景に「乗算」で重ねる（背景の黒い線が、塗った色の上でも見える） */
+  body.nurie #draw { mix-blend-mode: multiply; }
+  /* ぬりえモード中は、はいけいボタンに小さな印を付ける */
+  #bgBtn { position: relative; }
+  body.nurie #bgBtn::after {
+    content: '🖍'; position: absolute; right: -4px; bottom: -4px; font-size: 16px; line-height: 1;
+    background: #fff; border-radius: 50%; padding: 2px; box-shadow: 0 0 0 2px #ff8fb8;
+  }
 
   .pal {
     border: 3px solid #fff; border-radius: 16px; padding: 0; flex-shrink: 0;
@@ -107,6 +115,25 @@
   #colors .color { width: var(--b); height: var(--b); touch-action: pan-x; }
   #colors .color:first-child { margin-left: auto; }
   #colors .color:last-child  { margin-right: auto; }
+  /* ほぞんボタンを足したぶん、幅のせまいスマホ（縦）では上段を少し小さくして1行に収める */
+  @media (orientation: portrait) and (max-width: 440px) {
+    :root { --b: 44px; --gap: 4px; }
+    .size { width: calc(var(--b) - 12px); }
+  }
+  /* 上の2つで太さボタンを細くしたとき、見本の丸がつぶれないようにする */
+  @media (orientation: portrait) and (max-width: 440px), (orientation: landscape) and (max-height: 440px) {
+    .size .dot { height: auto !important; aspect-ratio: 1; }
+  }
+  /* 横向きで高さの低いスマホでは、左の列を少し小さくして縦に収める */
+  @media (orientation: landscape) and (max-height: 440px) {
+    #tools .btn { width: 42px; height: 42px; font-size: 21px; }
+    #tools .size { width: 34px; height: 28px; }
+    #tools { gap: 4px; }
+  }
+  @media (orientation: portrait) and (max-width: 380px) {
+    :root { --b: 42px; }
+    .size { width: calc(var(--b) - 14px); }
+  }
 
   /* ===== 横向き：道具｜描画エリア｜パレット｜色 の4列（各1列）
          収まらない列だけ縦スクロール ===== */
@@ -131,6 +158,7 @@
     #tools .btn, #tools .size, #colors .color { touch-action: pan-y; }
     #tools .spacer { flex: 1 0 0; min-height: var(--gap); }
     #tools #clear { margin-left: 0; }
+    #tools #saveBtn { margin-left: 0; }
     #sizes { flex-direction: column; }
     /* 右：パレット列・色列。右下のバッジの分だけ下をあける */
     #palettes { padding: 8px 4px 8px var(--gap); margin-bottom: var(--badge); }
@@ -174,6 +202,43 @@
   }
   #adjBar button:active { transform: translateY(2px); box-shadow: none; }
   #adjBar #adjDone { background: #ffd6e6; }
+  /* ===== ほぞん（長押し1.5秒 → 確認画面） ===== */
+  #saveBtn { position: relative; background: #e3f4ff; -webkit-touch-callout: none; -webkit-user-select: none; touch-action: none; }
+  #saveBtn svg { width: 60%; height: 60%; display: block; position: relative; }
+  /* 押している間、まわりに輪がたまっていく */
+  #saveBtn::before {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: conic-gradient(#4aa8f0 calc(var(--p, 0) * 1turn), transparent 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  }
+  #saveBtn.holding { transform: scale(.94); }
+  #toast {
+    position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 30; pointer-events: none;
+    background: rgba(255,255,255,.96); color: var(--ink); font-size: 18px; font-weight: bold; white-space: nowrap;
+    padding: 10px 20px; border-radius: 999px; box-shadow: 0 3px 10px rgba(0,0,0,.2);
+    opacity: 0; transition: opacity .2s;
+  }
+  #toast.show { opacity: 1; }
+  #saveDlg { display: none; position: fixed; inset: 0; background: rgba(60,40,90,.45); z-index: 15; align-items: center; justify-content: center; padding: 16px; }
+  #saveDlg.open { display: flex; }
+  #saveDlg .panel {
+    background: #fff; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    max-width: min(92vw, 520px); max-height: 92dvh;
+  }
+  #saveDlg .ttl { color: var(--ink); font-size: 20px; font-weight: bold; }
+  #savePreview {
+    display: block; max-width: 100%; max-height: 55dvh; min-height: 0; object-fit: contain;
+    border-radius: 10px; box-shadow: 0 0 0 2px #e6dcfa, 0 2px 8px rgba(0,0,0,.15); background: #fff;
+  }
+  #saveDlg .row { display: flex; gap: 12px; }
+  #saveDlg .row button {
+    min-height: 52px; padding: 0 20px; border: none; border-radius: 14px; font-size: 18px; font-weight: bold;
+    color: var(--ink); background: #f3f3f3; box-shadow: 0 3px 0 rgba(90,74,122,.25);
+  }
+  #saveDlg .row #saveOk { background: #cfe9ff; }
+  #saveDlg .row button:active { transform: translateY(2px); box-shadow: none; }
+  #saveDlg .row button:disabled { opacity: .5; }
 </style>
 </head>
 <body>
@@ -195,6 +260,15 @@
   </button>
   <button id="undo" class="btn" aria-label="もどす" title="もどす">↩️</button>
   <span class="spacer"></span>
+  <button id="saveBtn" class="btn" type="button" aria-label="ほぞん（ながおし）" title="ほぞん（ながおし）">
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="6" y="9" width="36" height="30" rx="5" fill="#fff" stroke="#5a4a7a" stroke-width="3.5"/>
+      <path d="M11 34l9-10 6 6 5-5 7 9z" fill="#8fd3a0" stroke="#5a4a7a" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="32" cy="18" r="3.5" fill="#ffcc4d" stroke="#5a4a7a" stroke-width="2"/>
+      <circle cx="37" cy="37" r="9" fill="#4aa8f0" stroke="#5a4a7a" stroke-width="2.5"/>
+      <path d="M37 32v8m-3.5-3.5L37 40l3.5-3.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
   <button id="clear" class="btn" aria-label="ぜんぶけす" title="ぜんぶけす">🗑️</button>
   <input id="camInput" type="file" accept="image/*" capture="environment">
   <input id="fileInput" type="file" accept="image/*">
@@ -229,11 +303,23 @@
 </div>
 
 <div id="ghost"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="saveDlg" role="dialog" aria-modal="true" aria-labelledby="saveTtl">
+  <div class="panel">
+    <div class="ttl" id="saveTtl">この えを ほぞんする？</div>
+    <img id="savePreview" alt="ほぞんする え">
+    <div class="row">
+      <button id="saveCancel" type="button">やめる</button>
+      <button id="saveOk" type="button">ほぞんする</button>
+    </div>
+  </div>
+</div>
 
 <div id="bgMenu">
   <div class="panel">
     <button id="menuCam">📷 カメラでとる</button>
     <button id="menuFile">🖼 しゃしんをえらぶ</button>
+    <button id="menuNurie" type="button" aria-pressed="false"></button>
     <button id="menuAdj" hidden>🔧 はいけいをうごかす</button>
     <button id="menuNone">⬜ はいけいなし</button>
     <button id="menuClose" class="sub">やめる</button>
@@ -248,6 +334,7 @@ const DPR = Math.min(window.devicePixelRatio || 1, 3);
 let color = '#222222', penWidth = 10;
 let bgImage = null;
 let W = 0, H = 0;
+let version = 0;          // 絵が変わるたびに増やす（同じ絵を何度もほぞんしないため）
 
 /* ---------- 描いた線の記録（向きを変えても絵がゆがまない） ---------- */
 const items = [];
@@ -297,6 +384,7 @@ let bgUrl = null;
 const coverK = () => Math.max(W / bgImage.width, H / bgImage.height) / unit();  // すき間なく覆う大きさ
 function resetBgT() { bgT.x = 0; bgT.y = 0; bgT.r = 0; bgT.k = coverK(); }
 function drawBg() {
+  version++;
   bctx.setTransform(1, 0, 0, 1, 0, 0);
   bctx.fillStyle = '#fff'; bctx.fillRect(0, 0, bg.width, bg.height);   // 縮小したときの余白は白
   if (!bgImage || !W || !H) return;
@@ -385,7 +473,7 @@ dr.addEventListener('pointerdown', e => {
   activeId = e.pointerId; dr.setPointerCapture(e.pointerId);
   cur = { type: 'line', color, w: penWidth / 400, pts: [toU(...local(e))] };
   if (eraser) { cur.erase = true; cur.color = '#000'; cur.w = penWidth * 2 / 400; }   // けしゴムはペンの2倍の太さ
-  items.push(cur); drawLine(cur);
+  items.push(cur); drawLine(cur); version++;
 });
 dr.addEventListener('pointermove', e => {
   if (adjusting) { if (adjPts.has(e.pointerId)) adjMove(e, local(e)); return; }
@@ -410,11 +498,11 @@ dr.addEventListener('pointermove', e => {
 /* ---------- もどす／ぜんぶけす ---------- */
 document.getElementById('undo').addEventListener('click', () => {
   if (!items.length) return;
-  items.pop(); redraw();
+  items.pop(); redraw(); version++;
 });
 document.getElementById('clear').addEventListener('click', () => {
   if (!items.length || items[items.length - 1].type === 'clear') return;
-  items.push({ type: 'clear' }); redraw();
+  items.push({ type: 'clear' }); redraw(); version++;
 });
 
 /* ---------- 色選択 ---------- */
@@ -578,11 +666,128 @@ document.getElementById('bgBtn').onclick = () => {
   bgMenu.style.display = 'flex';
 };
 document.getElementById('menuAdj').onclick = () => { closeMenu(); startAdjust(); };
+/* ぬりえモード（切り替え）：背景の線が、塗った色の下に隠れなくなる */
+let nurie = false;
+const menuNurie = document.getElementById('menuNurie');
+function setNurie(on) {
+  nurie = on; version++;
+  document.body.classList.toggle('nurie', on);
+  menuNurie.textContent = on ? '🖍 ぬりえモード：オン' : '🖍 ぬりえモード：オフ';
+  menuNurie.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+setNurie(false);
+menuNurie.onclick = () => { closeMenu(); setNurie(!nurie); toast(nurie ? 'ぬりえモード オン' : 'ぬりえモード オフ'); };
 document.getElementById('menuCam').onclick = () => { closeMenu(); document.getElementById('camInput').click(); };
 document.getElementById('menuFile').onclick = () => { closeMenu(); document.getElementById('fileInput').click(); };
 document.getElementById('menuNone').onclick = () => { closeMenu(); endAdjust(); bgImage = null; drawBg(); };
 document.getElementById('menuClose').onclick = closeMenu;
 bgMenu.addEventListener('click', e => { if (e.target === bgMenu) closeMenu(); });
+
+/* ---------- ほぞん（長押し1.5秒 → 確認画面 → 端末にPNGで保存） ----------
+   ・上下のメニューは入れず、描画エリア（背景＋線）だけを1枚の画像にする
+   ・共有メニューが使える端末（iPhone/Android）は共有メニューから「画像を保存」
+     使えない端末（PCなど）はファイルとしてダウンロード
+   ・前にほぞんしてから何も変わっていなければ、ほぞんしない */
+const SAVE_HOLD = 1500;
+const saveBtn = document.getElementById('saveBtn');
+const saveDlg = document.getElementById('saveDlg');
+const savePreview = document.getElementById('savePreview');
+const saveOk = document.getElementById('saveOk');
+const toastEl = document.getElementById('toast');
+let savedVersion = -1, pending = null, toastTimer = 0;
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+function hasDrawing() {
+  let start = 0;
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].type === 'clear') { start = i + 1; break; }
+  return items.slice(start).some(it => !it.erase);
+}
+function makeImage() {
+  const c = document.createElement('canvas');
+  c.width = dr.width; c.height = dr.height;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(bg, 0, 0);
+  if (nurie) x.globalCompositeOperation = 'multiply';     // ぬりえモードは画面と同じ「乗算」で重ねる
+  x.drawImage(dr, 0, 0);
+  x.globalCompositeOperation = 'source-over';
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+function fileName() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `oekaki-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+}
+async function openSave() {
+  if (!hasDrawing() && !bgImage) { toast('なにも かいてないよ'); return; }
+  if (version === savedVersion) { toast('もう ほぞんしたよ'); return; }
+  if (adjusting) endAdjust();
+  const blob = await makeImage();
+  if (!blob) { toast('ほぞんできなかったよ'); return; }
+  // 共有メニューは「ボタンを押した直後」しか開けないので、画像は先に作っておく
+  pending = { blob, file: new File([blob], fileName(), { type: 'image/png' }), ver: version, url: URL.createObjectURL(blob) };
+  savePreview.src = pending.url;
+  saveOk.disabled = false;
+  saveDlg.classList.add('open');
+}
+function closeSave() {
+  saveDlg.classList.remove('open');
+  if (pending) URL.revokeObjectURL(pending.url);
+  pending = null; savePreview.removeAttribute('src');
+}
+saveOk.addEventListener('click', () => {
+  if (!pending) return;
+  const p = pending; saveOk.disabled = true;
+  const done = () => { savedVersion = p.ver; closeSave(); toast('ほぞんしたよ'); };
+  let canShare = false;
+  try { canShare = !!(navigator.canShare && navigator.canShare({ files: [p.file] })); } catch (_) {}
+  if (canShare) {
+    navigator.share({ files: [p.file] }).then(done).catch(err => {
+      saveOk.disabled = false;
+      if (err && err.name === 'AbortError') return;            // 共有メニューで「やめた」とき
+      download(p); done();                                     // 共有できなかったときはダウンロード
+    });
+  } else { download(p); done(); }
+});
+function download(p) {
+  const a = document.createElement('a');
+  a.href = p.url; a.download = p.file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+document.getElementById('saveCancel').addEventListener('click', closeSave);
+saveDlg.addEventListener('click', e => { if (e.target === saveDlg) closeSave(); });
+
+// 長押し：押している間は輪がたまり、1.5秒で確認画面。途中で離したら何もしない
+let holdId = null, holdStart = 0, holdRaf = 0;
+function stopHold() {
+  cancelAnimationFrame(holdRaf); holdId = null;
+  saveBtn.classList.remove('holding'); saveBtn.style.setProperty('--p', 0);
+}
+saveBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (holdId !== null) return;
+  holdId = e.pointerId; holdStart = performance.now();
+  try { saveBtn.setPointerCapture(e.pointerId); } catch (_) {}
+  saveBtn.classList.add('holding');
+  const tick = now => {
+    const t = Math.min(1, (now - holdStart) / SAVE_HOLD);
+    saveBtn.style.setProperty('--p', t);
+    if (t >= 1) { stopHold(); openSave(); return; }
+    holdRaf = requestAnimationFrame(tick);
+  };
+  holdRaf = requestAnimationFrame(tick);
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => saveBtn.addEventListener(t, e => {
+  if (e.pointerId !== holdId) return;
+  const short = performance.now() - holdStart < SAVE_HOLD;
+  stopHold();
+  if (short && t === 'pointerup') toast('ながおしで ほぞんできるよ');
+}));
+saveBtn.addEventListener('contextmenu', e => e.preventDefault());
+saveBtn.addEventListener('keydown', e => {                    // キーボードでは Enter / Space で確認画面へ
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSave(); }
+});
 
 /* ---------- 「Powered by Netlify」バッジをよける ----------
    このアプリ自体は iframe を使っていないので、画面下半分に出ている iframe ＝ 差し込まれたバッジとみなし、
