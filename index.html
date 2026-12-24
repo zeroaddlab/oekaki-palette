@@ -692,8 +692,8 @@ bgMenu.addEventListener('click', e => { if (e.target === bgMenu) closeMenu(); })
 
 /* ---------- ほぞん（長押し1.5秒 → 確認画面 → 端末にPNGで保存） ----------
    ・上下のメニューは入れず、描画エリア（背景＋線）だけを1枚の画像にする
-   ・共有メニューが使える端末（iPhone/Android）は共有メニューから「画像を保存」
-     使えない端末（PCなど）はファイルとしてダウンロード
+   ・iPhone / iPad は共有メニューから「画像を保存」（ダウンロードだと写真アプリに入らないため）
+     Android・PC などは、共有メニューを出さずにそのままダウンロード（端末に直接保存）
    ・前にほぞんしてから何も変わっていなければ、ほぞんしない */
 const SAVE_HOLD = 1500;
 const saveBtn = document.getElementById('saveBtn');
@@ -748,7 +748,7 @@ saveOk.addEventListener('click', () => {
   const p = pending; saveOk.disabled = true;
   const done = () => { savedVersion = p.ver; closeSave(); toast('ほぞんしたよ'); };
   let canShare = false;
-  try { canShare = !!(navigator.canShare && navigator.canShare({ files: [p.file] })); } catch (_) {}
+  try { canShare = IS_IOS && !!(navigator.canShare && navigator.canShare({ files: [p.file] })); } catch (_) {}
   if (canShare) {
     navigator.share({ files: [p.file] }).then(done).catch(err => {
       saveOk.disabled = false;
@@ -757,6 +757,9 @@ saveOk.addEventListener('click', () => {
     });
   } else { download(p); done(); }
 });
+// iPhone / iPad（iPadOS は Mac と名乗るため、タッチ対応かどうかでも判定）
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function download(p) {
   const a = document.createElement('a');
   a.href = p.url; a.download = p.file.name;
