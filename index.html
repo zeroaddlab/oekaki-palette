@@ -348,14 +348,15 @@ function drawLine(it) {
   dctx.strokeStyle = dctx.fillStyle = it.color;
   dctx.lineWidth = it.w * unit() * DPR;
   dctx.lineCap = dctx.lineJoin = 'round';
-  if (p.length === 1) {
-    dctx.beginPath(); dctx.arc(p[0][0], p[0][1], dctx.lineWidth / 2, 0, Math.PI * 2); dctx.fill();
-    dctx.globalCompositeOperation = 'source-over';
-    return;
+  // 書きはじめの点は、いつも丸で塗る。
+  // （タッチでは同じ座標が2回以上記録されることがあり、長さ0の線は Safari などで描かれないため、
+  //   「もどす」などで描き直したときに点が消えていた）
+  dctx.beginPath(); dctx.arc(p[0][0], p[0][1], dctx.lineWidth / 2, 0, Math.PI * 2); dctx.fill();
+  if (p.length > 1) {
+    dctx.beginPath(); dctx.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < p.length; i++) dctx.lineTo(p[i][0], p[i][1]);
+    dctx.stroke();
   }
-  dctx.beginPath(); dctx.moveTo(p[0][0], p[0][1]);
-  for (let i = 1; i < p.length; i++) dctx.lineTo(p[i][0], p[i][1]);
-  dctx.stroke();
   dctx.globalCompositeOperation = 'source-over';
 }
 function redraw() {
@@ -481,8 +482,9 @@ dr.addEventListener('pointermove', e => {
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const ev of evs) {
     const u = toU(...local(ev)), prev = cur.pts[cur.pts.length - 1];
-    cur.pts.push(u);
     const a = toPx(prev), b = toPx(u);
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.5) continue;   // ほぼ同じ場所の記録は足さない
+    cur.pts.push(u);
     dctx.strokeStyle = cur.color; dctx.lineWidth = cur.w * unit() * DPR;
     dctx.lineCap = dctx.lineJoin = 'round';
     dctx.globalCompositeOperation = cur.erase ? 'destination-out' : 'source-over';
@@ -813,6 +815,32 @@ setInterval(checkBadge, 1500);
 checkBadge();
 
 resize();
+
+/* ---------- 調査用表示（URL に ?debug=1 を付けたときだけ出る。不具合の調査が終わったら消す） ---------- */
+const BUILD = 'v13-debug';
+if (/[?&]debug=1/.test(location.search)) {
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:4px;right:4px;bottom:4px;max-height:45vh;overflow:auto;z-index:99;margin:0;' +
+    'background:rgba(0,0,0,.78);color:#0f0;font:11px/1.35 monospace;padding:6px;border-radius:6px;white-space:pre-wrap;pointer-events:none';
+  document.body.appendChild(box);
+  const log = [];
+  const add = t => { log.push(t); if (log.length > 14) log.shift(); show(); };
+  const f = n => (Math.round(n * 1000) / 1000);
+  function show() {
+    const list = items.map((it, i) => it.type === 'clear' ? `#${i} CLEAR`
+      : `#${i} pts=${it.pts.length} p0=${it.pts[0] ? it.pts[0].map(f).join(',') : 'なし'} w=${f(it.w)} c=${it.color}${it.erase ? ' 消' : ''}`);
+    box.textContent = `${BUILD}  W=${W} H=${H} DPR=${DPR} canvas=${dr.width}x${dr.height}\n` +
+      `items=${items.length}\n${list.slice(-8).join('\n')}\n--- できごと ---\n${log.join('\n')}`;
+  }
+  ['pointerdown', 'pointerup', 'pointercancel'].forEach(t => dr.addEventListener(t, e =>
+    add(`${t} id=${e.pointerId} ${e.pointerType} x=${Math.round(e.clientX)} y=${Math.round(e.clientY)}`), true));
+  let mv = 0; dr.addEventListener('pointermove', e => { if (++mv % 10 === 1) add(`move id=${e.pointerId} (${mv})`); }, true);
+  document.getElementById('undo').addEventListener('click', () => add('もどす click'), true);
+  new ResizeObserver(() => add(`resize ${stage.clientWidth}x${stage.clientHeight}`)).observe(stage);
+  window.addEventListener('error', e => add('ERROR ' + e.message));
+  const r0 = redraw; redraw = function () { add('redraw'); return r0.apply(this, arguments); };
+  setInterval(show, 500); show();
+}
 
 /* ---------- オフライン対応（HTTPSで公開したときだけ動く） ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
