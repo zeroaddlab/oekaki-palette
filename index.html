@@ -480,6 +480,7 @@ dr.addEventListener('pointerdown', e => {
   cur = { type: 'line', color, w: penWidth / 400, pts: [toU(...local(e))] };
   if (eraser) { cur.erase = true; cur.color = '#000'; cur.w = penWidth * 2 / 400; }   // けしゴムはペンの2倍の太さ
   items.push(cur); drawLine(cur); version++;
+  mixReady = false;      // 描いたら、えらんだ色はもうパレットに混ぜない（次にパレットを押したら、その色に持ちかえる）
 });
 dr.addEventListener('pointermove', e => {
   if (adjusting) { if (adjPts.has(e.pointerId)) adjMove(e, local(e)); return; }
@@ -514,6 +515,10 @@ document.getElementById('clear').addEventListener('click', () => {
 
 /* ---------- 色選択 ---------- */
 let selected = document.querySelector('.color.active');
+/* 色をえらんだ直後だけ、パレットを押すと「入れる／混ぜる」。
+   一度でも描いたら、パレットを押しても混ぜずに「その色に持ちかえる」だけにする
+   （描いたあと別の色にしようとパレットを押して、うっかり混ざるのを防ぐ） */
+let mixReady = false;
 let eraser = false;
 const eraserBtn = document.getElementById('eraser');
 function setEraser(on) {
@@ -531,7 +536,7 @@ function select(el, c) {
   el.classList.add('active'); selected = el; color = c;
   document.querySelectorAll('.size .dot').forEach(d => d.style.background = c);
 }
-document.querySelectorAll('.color').forEach(btn => btn.onclick = () => select(btn, btn.dataset.c));
+document.querySelectorAll('.color').forEach(btn => btn.onclick = () => { select(btn, btn.dataset.c); mixReady = true; });
 
 /* ---------- ペンの太さ ---------- */
 document.querySelectorAll('.size').forEach(btn => btn.onclick = () => {
@@ -616,8 +621,9 @@ function putInto(p, st) {
 }
 function tapPal(p) {
   if (eraser) { if (p.st) select(p.el, stateHex(p.st)); return; }   // けしゴム中は色を入れない
-  if (selected.classList.contains('color')) putInto(p, stateOf(selected.dataset.c));
-  else if (p.st) select(p.el, stateHex(p.st));
+  const fromColor = selected.classList.contains('color');
+  if (fromColor && (mixReady || !p.st)) { putInto(p, stateOf(selected.dataset.c)); mixReady = false; }  // 色をえらんだ直後／空のパレット
+  else if (p.st) select(p.el, stateHex(p.st));                                                          // 描いたあとは持ちかえるだけ
 }
 function mixPalInto(src, dst) { putInto(dst, src.st); }
 
